@@ -3,13 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://sdk.minepi.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://socialchain.app https://backend.appstudio-u7cm9zhmha0ruwv8.piappengine.com; frame-ancestors 'self' https://*.pinet.com https://*.minepi.com;" />
-  <title>Lyrics Hub — Discover, Share &amp; Wrapped</title>
+  <title>Lyrics Hub — Discover, Playlists &amp; Wrapped</title>
   <script src="https://sdk.minepi.com/pi-sdk.js"></script>
   <style>
     :root { --bg: #0f0d15; --card: #1a1625; --purple: #7c3aed; --gold: #f59e0b; --text: #f3f4f6; --muted: #9ca3af; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding-bottom: 80px; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 84px; }
     header { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; background: #14111d; border-bottom: 1px solid #2a2438; position: sticky; top: 0; z-index: 10; }
     .brand { display: flex; align-items: center; gap: 10px; }
     .logo { width: 34px; height: 34px; border-radius: 8px; background: linear-gradient(135deg, var(--purple), var(--gold)); display: grid; place-items: center; font-weight: bold; color: #fff; }
@@ -33,8 +32,10 @@
     .gold-btn { background: var(--gold); color: #111; }
     input, textarea, select { width: 100%; padding: 10px; margin: 6px 0 12px; border-radius: 8px; border: 1px solid #2e2840; background: #13101c; color: #fff; }
     pre { white-space: pre-wrap; font-family: inherit; line-height: 1.6; margin: 14px 0; color: #e5e7eb; }
+    .row-between { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .pill-btn { background: var(--purple); color: #fff; border: none; padding: 6px 12px; border-radius: 16px; font-size: 12px; font-weight: 600; cursor: pointer; }
     nav { position: fixed; bottom: 0; left: 0; right: 0; background: #14111d; border-top: 1px solid #2a2438; display: flex; justify-content: space-around; padding: 10px 0; }
-    nav button { background: none; border: none; color: var(--muted); font-size: 12px; cursor: pointer; }
+    nav button { background: none; border: none; color: var(--muted); font-size: 12px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; }
     nav button.active { color: var(--gold); font-weight: 700; }
   </style>
 </head>
@@ -47,23 +48,30 @@
     <button id="authBtn" class="btn-pi" onclick="signInWithPi()">π Sign in with Pi</button>
   </header>
   <div id="statusBar">
-    <span id="authStatus">Status: Ready to connect Pi Account</span>
+    <span id="authStatus">Tap "Sign in with Pi" to connect</span>
     <span id="userBadge">Guest</span>
   </div>
 
   <div class="container">
+    <!-- TAB 1: HOME -->
     <div id="homeSec" class="section active">
-      <input id="searchInput" class="search-box" placeholder="Search songs or artists..." oninput="renderSongs()" />
+      <input id="searchInput" class="search-box" placeholder="Search song title, artist, or lyrics..." oninput="renderSongs()" />
       <div class="chips" id="genreChips">
         <button class="chip active" onclick="setGenre('All', this)">All</button>
         <button class="chip" onclick="setGenre('Afrobeats', this)">Afrobeats</button>
         <button class="chip" onclick="setGenre('Hip-Hop', this)">Hip-Hop</button>
         <button class="chip" onclick="setGenre('Gospel', this)">Gospel</button>
         <button class="chip" onclick="setGenre('Pop', this)">Pop</button>
+        <button class="chip" onclick="setGenre('R&B', this)">R&amp;B</button>
+      </div>
+      <div class="row-between">
+        <h3>Trending Lyrics</h3>
+        <span class="badge" id="trackCount">8 Tracks</span>
       </div>
       <div id="songList"></div>
     </div>
 
+    <!-- READER VIEW -->
     <div id="readerSec" class="section">
       <button class="chip" onclick="showTab('homeSec')" style="margin-bottom:12px;">← Back to Lyrics</button>
       <div class="card" style="cursor:default;">
@@ -75,31 +83,55 @@
       </div>
     </div>
 
+    <!-- TAB 2: PLAYLISTS -->
+    <div id="playlistsSec" class="section">
+      <div class="row-between">
+        <h2>Community Playlists</h2>
+        <button class="pill-btn" onclick="togglePlaylistForm()">+ Create Playlist</button>
+      </div>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">Curate lyric collections and recommend your favorite playlists to fellow Pioneers.</p>
+      <div id="playlistForm" class="card" style="display:none;cursor:default;">
+        <h3 style="margin-bottom:8px;">Create &amp; Recommend Playlist</h3>
+        <input id="pName" placeholder="Playlist Name (e.g., Lagos Night Drive) *" />
+        <input id="pDesc" placeholder="Vibe / Description" />
+        <input id="pTrack" placeholder="Featured Track *" />
+        <button class="action-btn" onclick="addPlaylist()">Publish Playlist</button>
+      </div>
+      <div id="playlistList"></div>
+    </div>
+
+    <!-- TAB 3: SUBMIT -->
     <div id="submitSec" class="section">
-      <h2 style="margin-bottom:10px;">Submit New Lyrics</h2>
+      <div class="row-between">
+        <h2>Submit New Lyrics</h2>
+        <span class="badge">Earn Pioneer Tips</span>
+      </div>
       <input id="sTitle" placeholder="Song Title *" />
       <input id="sArtist" placeholder="Artist Name *" />
-      <select id="sGenre"><option>Afrobeats</option><option>Hip-Hop</option><option>Gospel</option><option>Pop</option></select>
-      <textarea id="sLyrics" rows="5" placeholder="Full Lyrics (Verse / Chorus) *"></textarea>
-      <input id="sNotes" placeholder="Song Meaning / Notes (Optional)" />
+      <select id="sGenre"><option>Afrobeats</option><option>Hip-Hop</option><option>Gospel</option><option>Pop</option><option>R&amp;B</option></select>
+      <textarea id="sLyrics" rows="5" placeholder="Full Lyrics (include Verse / Chorus labels) *"></textarea>
+      <input id="sNotes" placeholder="Song Meaning / Cultural Notes (Optional)" />
       <button class="action-btn" onclick="submitLyrics()">Publish Lyrics to Hub</button>
     </div>
 
+    <!-- TAB 4: WRAPPED -->
     <div id="wrappedSec" class="section">
       <div class="card" style="cursor:default;text-align:center;">
-        <span class="badge">2026 PIONEER WRAPPED</span>
+        <span class="badge">2026 PIONEER LISTENING RECAP</span>
         <h2 id="wUser" style="margin:10px 0;">Guest Pioneer</h2>
         <p>Top Artist: <strong style="color:var(--gold);">Burna Boy</strong></p>
-        <p style="margin:6px 0;">Tracks Explored: <strong id="wCount">0</strong></p>
-        <button class="action-btn gold-btn" onclick="unlockWrapped()">Unlock Shareable Card (0.05 Pi)</button>
+        <p style="margin:6px 0;">Most Read Song: <strong>Last Last</strong></p>
+        <p style="margin:6px 0;">Lyrics Explored: <strong id="wCount">0 Songs</strong></p>
+        <button class="action-btn gold-btn" onclick="unlockWrapped()">Unlock Shareable Wrapped Card (0.05 Pi)</button>
       </div>
     </div>
   </div>
 
   <nav>
-    <button class="active" onclick="showTab('homeSec', this)">🏠 Home</button>
-    <button onclick="showTab('submitSec', this)">➕ Submit</button>
-    <button onclick="showTab('wrappedSec', this)">✨ Wrapped</button>
+    <button class="active" onclick="showTab('homeSec', this)"><span>🏠</span>Home</button>
+    <button onclick="showTab('playlistsSec', this)"><span>🎶</span>Playlists</button>
+    <button onclick="showTab('submitSec', this)"><span>➕</span>Submit</button>
+    <button onclick="showTab('wrappedSec', this)"><span>✨</span>Wrapped</button>
   </nav>
 
   <script>
@@ -115,7 +147,14 @@
       { title: "Calm Down", artist: "Rema", genre: "Afrobeats", lyrics: "[Chorus]\nBaby calm down, calm down\nGirl this your body e put my heart for lockdown...", notes: "Record-breaking Afrobeats crossover hit." },
       { title: "Way Maker", artist: "Sinach", genre: "Gospel", lyrics: "[Chorus]\nWay maker, miracle worker, promise keeper\nLight in the darkness, my God, that is who You are...", notes: "Internationally acclaimed Nigerian worship anthem." },
       { title: "Unavailable", artist: "Davido ft. Musa Keys", genre: "Afrobeats", lyrics: "[Chorus]\nI'm unavailable, dem no dey see me...", notes: "Amapiano-infused track from the Timeless album." },
-      { title: "Sability", artist: "Ayra Starr", genre: "Afrobeats", lyrics: "[Chorus]\nThey wan test my sability...", notes: "Upbeat Afro-pop celebration of confidence." }
+      { title: "Sability", artist: "Ayra Starr", genre: "Afrobeats", lyrics: "[Chorus]\nThey wan test my sability...", notes: "Upbeat Afro-pop celebration of confidence." },
+      { title: "Peru", artist: "Fireboy DML & Ed Sheeran", genre: "Pop", lyrics: "[Chorus]\nPeru para, Peru Peru para...", notes: "Global remix bridging Lagos and London." },
+      { title: "Free Mind", artist: "Tems", genre: "R&B", lyrics: "[Chorus]\nI really need, I really need a free mind...", notes: "Soulful R&B standout from For Broken Ears." }
+    ];
+
+    const playlists = [
+      { name: "Afrobeats Essentials 2026", desc: "Top street and club anthems curated by Pioneers", track: "Last Last — Burna Boy", votes: 24 },
+      { name: "Sunday Morning Worship", desc: "Uplifting gospel lyrics for peace and gratitude", track: "Way Maker — Sinach", votes: 19 }
     ];
 
     function setStatus(msg) {
@@ -130,14 +169,14 @@
       const btn = document.getElementById("authBtn");
       try {
         if (!window.Pi) {
-          setStatus("Error: Pi SDK not loaded. Open inside Pi Browser.");
+          setStatus("Open inside Pi Browser to sign in.");
           return;
         }
         setStatus("Initializing Pi SDK...");
         btn.textContent = "Connecting...";
         await window.Pi.init({ version: "2.0" });
 
-        setStatus("Requesting Pi consent...");
+        setStatus("Waiting for Pi consent...");
         const authResult = await window.Pi.authenticate(["username"], onIncompletePaymentFound);
         const accessToken = authResult.accessToken;
 
@@ -149,7 +188,7 @@
         });
 
         if (!resp.ok) {
-          throw new Error("App Studio auth returned HTTP " + resp.status);
+          throw new Error("App Studio returned HTTP " + resp.status);
         }
 
         const data = await resp.json();
@@ -160,25 +199,58 @@
         btn.classList.add("signed");
         document.getElementById("userBadge").textContent = "Verified: @" + verifiedUser.username;
         document.getElementById("wUser").textContent = "@" + verifiedUser.username;
-        setStatus("Signed in & verified via App Studio!");
+        setStatus("Signed in & verified!");
       } catch (err) {
         btn.textContent = "π Sign in with Pi";
-        setStatus("Auth failed: " + (err && err.message ? err.message : String(err)));
+        setStatus("Error: " + (err && err.message ? err.message : String(err)));
       }
     }
 
     function renderSongs() {
       const q = document.getElementById("searchInput").value.toLowerCase();
       const list = document.getElementById("songList");
+      const filtered = songs.filter(s => (currentGenre === "All" || s.genre === currentGenre) && (s.title.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q)));
+      document.getElementById("trackCount").textContent = filtered.length + " Tracks";
       list.innerHTML = "";
-      songs.filter(s => (currentGenre === "All" || s.genre === currentGenre) && (s.title.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q)))
-        .forEach((s) => {
-          const div = document.createElement("div");
-          div.className = "card";
-          div.innerHTML = `<h3>${s.title}</h3><p>${s.artist}</p><span class="badge">${s.genre}</span>`;
-          div.onclick = () => openSong(s);
-          list.appendChild(div);
-        });
+      filtered.forEach((s) => {
+        const div = document.createElement("div");
+        div.className = "card";
+        div.innerHTML = `<h3>${s.title}</h3><p>${s.artist}</p><span class="badge">${s.genre}</span>`;
+        div.onclick = () => openSong(s);
+        list.appendChild(div);
+      });
+    }
+
+    function renderPlaylists() {
+      const list = document.getElementById("playlistList");
+      list.innerHTML = "";
+      playlists.forEach((p, idx) => {
+        const div = document.createElement("div");
+        div.className = "card";
+        div.style.cursor = "default";
+        div.innerHTML = `<h3>${p.name}</h3><p>${p.desc}</p><p style="color:var(--gold);margin-top:6px;">Featured: ${p.track}</p><button class="chip" style="margin-top:8px;" onclick="upvotePlaylist(${idx})">▲ Recommend (${p.votes})</button>`;
+        list.appendChild(div);
+      });
+    }
+
+    function togglePlaylistForm() {
+      const f = document.getElementById("playlistForm");
+      f.style.display = f.style.display === "none" ? "block" : "none";
+    }
+
+    function addPlaylist() {
+      const name = document.getElementById("pName").value.trim();
+      const desc = document.getElementById("pDesc").value.trim() || "Pioneer curated playlist";
+      const track = document.getElementById("pTrack").value.trim();
+      if (!name || !track) return alert("Enter Playlist Name and Featured Track.");
+      playlists.unshift({ name, desc, track, votes: 1 });
+      renderPlaylists();
+      togglePlaylistForm();
+    }
+
+    function upvotePlaylist(idx) {
+      playlists[idx].votes++;
+      renderPlaylists();
     }
 
     function setGenre(g, el) {
@@ -190,7 +262,7 @@
 
     function openSong(s) {
       readCount++;
-      document.getElementById("wCount").textContent = readCount;
+      document.getElementById("wCount").textContent = readCount + " Songs";
       document.getElementById("rTitle").textContent = s.title;
       document.getElementById("rArtist").textContent = s.artist + " • " + s.genre;
       document.getElementById("rLyrics").textContent = s.lyrics;
@@ -208,7 +280,6 @@
     }
 
     function submitLyrics() {
-      if (!verifiedUser) { signInWithPi(); return; }
       const title = document.getElementById("sTitle").value.trim();
       const artist = document.getElementById("sArtist").value.trim();
       const genre = document.getElementById("sGenre").value;
@@ -249,9 +320,7 @@
     }
 
     renderSongs();
-    window.addEventListener("load", () => {
-      if (window.Pi) signInWithPi();
-    });
+    renderPlaylists();
   </script>
 </body>
 </html>
