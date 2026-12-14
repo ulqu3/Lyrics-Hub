@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://sdk.minepi.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://socialchain.app https://backend.appstudio-u7cm9zhmha0ruwv8.piappengine.com; img-src 'self' data: https:;" />
   <title>Lyrics Hub — Discover, Share &amp; Wrapped</title>
+  <script src="https://sdk.minepi.com/pi-sdk.js"></script>
   <style>
     :root {
       --bg: #0c0a14;
@@ -36,7 +38,6 @@
       line-height: 1.5;
     }
 
-    /* Header */
     header {
       position: sticky;
       top: 0;
@@ -108,7 +109,6 @@
       border: 1px solid rgba(245, 158, 11, 0.4);
     }
 
-    /* Main Container */
     main {
       max-width: 680px;
       margin: 0 auto;
@@ -129,7 +129,6 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
-    /* Search & Filter */
     .search-box {
       position: relative;
       margin-bottom: 14px;
@@ -190,7 +189,6 @@
       color: #fff;
     }
 
-    /* Section Headings */
     .section-head {
       display: flex;
       align-items: center;
@@ -212,7 +210,6 @@
       font-weight: 700;
     }
 
-    /* Song Cards */
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -321,7 +318,6 @@
       margin-top: 8px;
     }
 
-    /* Reader View */
     .back-btn {
       background: none;
       border: none;
@@ -357,7 +353,6 @@
       margin-bottom: 14px;
     }
 
-    /* Forms */
     .form-group {
       margin-bottom: 12px;
     }
@@ -387,7 +382,6 @@
       resize: vertical;
     }
 
-    /* Wrapped Card */
     .wrapped-card {
       background: linear-gradient(145deg, #2e1065 0%, #1e1b4b 55%, #451a03 100%);
       border: 1px solid rgba(245, 158, 11, 0.5);
@@ -428,7 +422,6 @@
       text-overflow: ellipsis;
     }
 
-    /* Bottom Navigation */
     nav {
       position: fixed;
       bottom: 0;
@@ -465,7 +458,6 @@
       color: var(--gold);
     }
 
-    /* Modal & Toast */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -522,15 +514,14 @@
         <div class="brand-sub">lyrics.pi &bull; Pioneer Music</div>
       </div>
     </div>
-    <button id="piLoginBtn" class="pi-btn" onclick="connectPi()">
-      <span>&#960;</span> <span id="piUserLabel">Connect Pi</span>
+    <button id="piLoginBtn" class="pi-btn" onclick="signInWithPi()">
+      <span>&#960;</span> <span id="piUserLabel">Sign in with Pi</span>
     </button>
   </header>
 
   <div id="toast" class="toast"></div>
 
   <main>
-    <!-- HOME & DISCOVER VIEW -->
     <section id="view-home" class="view active">
       <div class="search-box">
         <span class="search-icon">&#128269;</span>
@@ -554,13 +545,11 @@
       <div id="songsList"></div>
     </section>
 
-    <!-- READER VIEW -->
     <section id="view-reader" class="view">
       <button class="back-btn" onclick="switchView('home')">&larr; Back to Lyrics</button>
       <div id="readerContent"></div>
     </section>
 
-    <!-- PLAYLISTS VIEW -->
     <section id="view-playlists" class="view">
       <div class="section-head">
         <h2 class="section-title">Community Playlists</h2>
@@ -572,7 +561,6 @@
       <div id="playlistsList"></div>
     </section>
 
-    <!-- SUBMIT LYRICS VIEW -->
     <section id="view-submit" class="view">
       <div class="section-head">
         <h2 class="section-title">Submit New Lyrics</h2>
@@ -609,7 +597,6 @@
       </div>
     </section>
 
-    <!-- PROFILE & LYRICS WRAPPED VIEW -->
     <section id="view-profile" class="view">
       <div class="section-head">
         <h2 class="section-title">Your Lyrics Wrapped</h2>
@@ -657,7 +644,6 @@
     </section>
   </main>
 
-  <!-- CREATE PLAYLIST MODAL -->
   <div id="playlistModal" class="modal-backdrop">
     <div class="modal">
       <h3 style="margin-bottom:10px;">Create &amp; Recommend Playlist</h3>
@@ -680,7 +666,6 @@
     </div>
   </div>
 
-  <!-- BOTTOM NAVIGATION -->
   <nav>
     <button class="nav-item active" id="nav-home" onclick="switchView('home')">
       <span class="icon">&#127968;</span>
@@ -700,22 +685,68 @@
     </button>
   </nav>
 
-  <!-- Official Pi Network SDK -->
-  <script src="https://sdk.minepi.com/pi-sdk.js"></script>
   <script>
-    // Initialize Pi SDK (works seamlessly inside Pi Browser & App Studio)
-    try {
-      if (window.Pi) {
-        Pi.init({ version: "2.0", sandbox: false });
+    const APP_STUDIO_AUTH_URL = "https://backend.appstudio-u7cm9zhmha0ruwv8.piappengine.com/pi/auth/v1/login";
+
+    let piInitPromise = null;
+    let sessionToken = null;
+    let verifiedUser = null;
+    let selectedGenre = "All";
+
+    function ensurePiInitialized() {
+      if (!window.Pi) {
+        return Promise.reject(new Error("Pi SDK not loaded"));
       }
-    } catch (e) {
-      console.log("Pi SDK standby:", e);
+      if (!piInitPromise) {
+        piInitPromise = Promise.resolve(window.Pi.init({ version: "2.0" }));
+      }
+      return piInitPromise;
     }
 
-    // State
-    let currentUser = localStorage.getItem("lh_pi_user") || null;
-    let selectedGenre = "All";
-    let currentSongId = null;
+    function onIncompletePaymentFound(payment) {
+      console.warn("Incomplete payment found:", payment && payment.identifier);
+    }
+
+    async function signInWithPi() {
+      try {
+        await ensurePiInitialized();
+        const authResult = await window.Pi.authenticate(["username"], onIncompletePaymentFound);
+        const accessToken = authResult && authResult.accessToken;
+        if (!accessToken) {
+          throw new Error("Missing accessToken from Pi.authenticate");
+        }
+
+        const res = await fetch(APP_STUDIO_AUTH_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ accessToken: accessToken })
+        });
+
+        if (!res.ok) {
+          throw new Error("App Studio auth exchange failed: " + res.status);
+        }
+
+        const data = await res.json();
+        sessionToken = data.sessionToken;
+        verifiedUser = data.user;
+        updateUserUI();
+        showToast("Signed in as @" + verifiedUser.username);
+      } catch (err) {
+        console.error("Pi sign-in error:", err);
+        showToast("Open in Pi Browser to sign in with Pi");
+      }
+    }
+
+    function updateUserUI() {
+      const btn = document.getElementById("piLoginBtn");
+      const label = document.getElementById("piUserLabel");
+      const wrapUser = document.getElementById("wrappedUsername");
+      if (verifiedUser && verifiedUser.username) {
+        btn.classList.add("connected");
+        label.textContent = "@" + verifiedUser.username;
+        if (wrapUser) wrapUser.textContent = "@" + verifiedUser.username;
+      }
+    }
 
     const defaultSongs = [
       {
@@ -854,78 +885,40 @@
       setTimeout(() => t.classList.remove("show"), 3000);
     }
 
-    // Pi Authentication
-    async function connectPi() {
-      if (window.Pi) {
-        try {
-          const scopes = ["username", "payments"];
-          const auth = await Pi.authenticate(scopes, function(incompletePayment) {
-            console.log("Incomplete payment found:", incompletePayment);
-          });
-          currentUser = "@" + auth.user.username;
-          localStorage.setItem("lh_pi_user", currentUser);
-          updateUserUI();
-          showToast("Connected as " + currentUser);
-          return;
-        } catch (err) {
-          console.log("Pi auth fallback:", err);
-        }
-      }
-      // Fallback for desktop preview outside Pi Browser
-      currentUser = "@pioneer_builder";
-      localStorage.setItem("lh_pi_user", currentUser);
-      updateUserUI();
-      showToast("Connected in Preview Mode as " + currentUser);
-    }
-
-    function updateUserUI() {
-      const btn = document.getElementById("piLoginBtn");
-      const label = document.getElementById("piUserLabel");
-      const wrapUser = document.getElementById("wrappedUsername");
-      if (currentUser) {
-        btn.classList.add("connected");
-        label.textContent = currentUser;
-        if (wrapUser) wrapUser.textContent = currentUser;
-      }
-    }
-
-    // Pi Micro-Payments (0.1 Pi Tips / 0.05 Pi Unlocks)
     async function triggerPiPayment(amount, memo) {
-      if (!currentUser) {
-        await connectPi();
+      if (!verifiedUser) {
+        await signInWithPi();
       }
-      if (window.Pi) {
-        try {
-          Pi.createPayment(
-            {
-              amount: amount,
-              memo: memo,
-              metadata: { app: "LyricsHub", memo: memo }
+      if (!verifiedUser) return;
+      try {
+        await ensurePiInitialized();
+        await window.Pi.authenticate(["username", "payments"], onIncompletePaymentFound);
+        window.Pi.createPayment(
+          {
+            amount: amount,
+            memo: memo,
+            metadata: { app: "LyricsHub", memo: memo }
+          },
+          {
+            onReadyForServerApproval: function(paymentId) {
+              showToast("Approving " + amount + " Pi transaction...");
             },
-            {
-              onReadyForServerApproval: function(paymentId) {
-                showToast("Approving " + amount + " Pi transaction...");
-              },
-              onReadyForServerCompletion: function(paymentId, txid) {
-                showToast("Success! " + amount + " Pi sent for: " + memo);
-              },
-              onCancel: function(paymentId) {
-                showToast("Transaction cancelled.");
-              },
-              onError: function(error, payment) {
-                showToast("Pi payment ready in Pi Browser (" + amount + " Pi)");
-              }
+            onReadyForServerCompletion: function(paymentId, txid) {
+              showToast("Success! " + amount + " Pi sent for: " + memo);
+            },
+            onCancel: function(paymentId) {
+              showToast("Transaction cancelled.");
+            },
+            onError: function(error) {
+              showToast("Pi payment ready in Pi Browser (" + amount + " Pi)");
             }
-          );
-          return;
-        } catch (e) {
-          console.log("Payment preview:", e);
-        }
+          }
+        );
+      } catch (e) {
+        showToast("Open in Pi Browser to send " + amount + " Pi");
       }
-      showToast("Simulated " + amount + " Pi payment: " + memo);
     }
 
-    // Navigation
     function switchView(viewName) {
       document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
       document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
@@ -1001,7 +994,6 @@
     function openReader(id) {
       const song = songs.find(s => s.id === id);
       if (!song) return;
-      currentSongId = id;
 
       historyIds.push(id);
       saveData();
@@ -1085,7 +1077,7 @@
         artist,
         genre,
         year: "2026",
-        contributor: currentUser || "@pioneer_contributor",
+        contributor: verifiedUser ? "@" + verifiedUser.username : "@pioneer_contributor",
         votes: 1,
         meaning,
         lyrics
@@ -1103,7 +1095,6 @@
       switchView("home");
     }
 
-    // Playlists
     function renderPlaylists() {
       const list = document.getElementById("playlistsList");
       list.innerHTML = playlists.map(pl => `
@@ -1157,7 +1148,7 @@
         id: Date.now(),
         name,
         desc,
-        creator: currentUser || "@pioneer_curator",
+        creator: verifiedUser ? "@" + verifiedUser.username : "@pioneer_curator",
         tracks: [track],
         votes: 1
       });
@@ -1169,7 +1160,6 @@
       showToast("Playlist published to community!");
     }
 
-    // Wrapped Recap
     function renderWrapped() {
       updateUserUI();
       const readSongs = historyIds.map(id => songs.find(s => s.id === id)).filter(Boolean);
@@ -1211,9 +1201,10 @@
       }
     }
 
-    // Initial render
-    updateUserUI();
-    renderSongs();
+    window.addEventListener("load", function() {
+      ensurePiInitialized().catch(function() {});
+      renderSongs();
+    });
   </script>
 </body>
 </html>
